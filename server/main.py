@@ -19,10 +19,9 @@ import uvicorn
 
 from server.session import Session, SessionState
 from server.silence_detector import SilenceDetector
-from server.output import paste_text, execute_agent, typewrite_text
+from server.output import typewrite_text
 from server.transcriber import detect_engine, transcribe, EngineType
 from server.config import (
-    IS_MACOS, AGENT_TIMEOUT,
     SILENCE_THRESHOLD, MIN_SILENCE_FRAMES,
     STREAMING_POLL_MS, TEMP_DIR, SAMPLE_RATE, BIT_DEPTH, CHANNELS,
     BYTES_PER_FRAME,
