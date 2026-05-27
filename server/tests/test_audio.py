@@ -74,3 +74,28 @@ def test_clear_after_write_allows_reuse():
     path2 = buf.write_wav("second")
     assert os.path.exists(path2)
     os.remove(path2)
+
+
+class TestSlice:
+    def test_slice_middle(self):
+        buf = AudioBuffer()
+        buf.append(b"\x01\x02\x03\x04\x05\x06")
+        result = buf.slice(2, 4)
+        assert result == b"\x03\x04\x05\x06"
+
+    def test_slice_from_zero(self):
+        buf = AudioBuffer()
+        buf.append(b"\x01\x02\x03\x04")
+        result = buf.slice(0, 2)
+        assert result == b"\x01\x02"
+
+    def test_slice_does_not_affect_buffer(self):
+        buf = AudioBuffer()
+        buf.append(b"\x01\x02\x03\x04")
+        buf.slice(0, 2)
+        assert buf.byte_count == 4
+
+    def test_slice_empty_buffer(self):
+        buf = AudioBuffer()
+        result = buf.slice(0, 4)
+        assert result == b""

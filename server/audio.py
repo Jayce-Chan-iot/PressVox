@@ -18,6 +18,11 @@ class AudioBuffer:
     def append(self, pcm_data: bytes) -> None:
         self._buf.write(pcm_data)
 
+    def slice(self, offset: int, length: int) -> bytes:
+        """截取 [offset, offset+length) 的原始 PCM，不影响 buffer。"""
+        all_data = self._buf.getvalue()
+        return all_data[offset:offset + length]
+
     def clear(self) -> None:
         self._buf = io.BytesIO()
 
