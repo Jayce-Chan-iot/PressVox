@@ -3,6 +3,7 @@ import struct
 import pytest
 from unittest.mock import patch
 from httpx import AsyncClient
+from httpx_ws import aconnect_ws
 from httpx_ws.transport import ASGIWebSocketTransport
 from server.main import app
 
@@ -56,7 +57,6 @@ def test_binary_frame_empty_pcm():
 @pytest.mark.asyncio
 async def test_start_returns_recording_status():
     """Start sends status:recording with session_id."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
@@ -70,7 +70,6 @@ async def test_start_returns_recording_status():
 @pytest.mark.asyncio
 async def test_stop_without_recording_sends_error():
     """Stop without start returns error."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
@@ -83,7 +82,6 @@ async def test_stop_without_recording_sends_error():
 @pytest.mark.asyncio
 async def test_agent_without_recording_sends_error():
     """Agent without start returns error."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
@@ -96,41 +94,37 @@ async def test_agent_without_recording_sends_error():
 @pytest.mark.asyncio
 async def test_short_binary_frame_ignored():
     """Binary frame <= 4 bytes is silently ignored, connection stays alive."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
             await ws.send_text('{"type": "start"}')
-            await ws.receive_json()  # status
+            await ws.receive_json()  # status: recording
             await ws.send_bytes(b"\x00\x00")  # too short
-            # Connection should still be alive
             await ws.send_text('{"type": "stop"}')
             resp = await ws.receive_json()
-            # After stop in RECORDING without audio, should get error (no audio)
-            assert resp["type"] in ("status", "error")
+            assert resp["type"] == "status"
+            assert resp["state"] == "transcribing"
 
 
 @pytest.mark.asyncio
 async def test_binary_frame_in_recording_state():
     """Full binary frame (644 bytes) accepted in RECORDING state."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
             await ws.send_text('{"type": "start"}')
-            await ws.receive_json()  # status
+            await ws.receive_json()  # status: recording
             frame = struct.pack("<I", 1) + b"\x00" * 640
             await ws.send_bytes(frame)
-            # Connection stays alive
             await ws.send_text('{"type": "stop"}')
             resp = await ws.receive_json()
-            assert resp["type"] in ("status", "error")
+            assert resp["type"] == "status"
+            assert resp["state"] == "transcribing"
 
 
 @pytest.mark.asyncio
 async def test_unknown_message_type_sends_error():
     """Unknown message type returns error."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
@@ -143,7 +137,6 @@ async def test_unknown_message_type_sends_error():
 @pytest.mark.asyncio
 async def test_invalid_json_sends_error():
     """Invalid JSON sends error response."""
-    from httpx_ws import aconnect_ws
     transport = ASGIWebSocketTransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         async with aconnect_ws("/ws", client) as ws:
