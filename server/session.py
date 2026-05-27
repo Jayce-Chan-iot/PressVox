@@ -26,6 +26,8 @@ class Session:
         self._state = SessionState.IDLE
         self.session_id: str | None = None
         self.audio_buf = AudioBuffer()
+        self.transcribed_offset: int = 0
+        self._transcribe_task: object = None
 
     @property
     def state(self) -> SessionState:
@@ -54,6 +56,8 @@ class Session:
     def reset(self) -> None:
         self.session_id = None
         self.audio_buf.clear()
+        self.transcribed_offset = 0
+        self._transcribe_task = None
         self._state = SessionState.IDLE
 
     def can_receive_audio(self) -> bool:

@@ -93,3 +93,26 @@ def test_full_lifecycle():
     s.reset()
     assert s.state == SessionState.IDLE
     assert len(s.audio_buf) == 0
+
+
+class TestStreamingFields:
+    def test_transcribed_offset_default(self):
+        s = Session()
+        assert s.transcribed_offset == 0
+
+    def test_transcribed_offset_persists_across_recordings(self):
+        s = Session()
+        s.transcribed_offset = 4800
+        assert s.transcribed_offset == 4800
+        s.reset()
+        assert s.transcribed_offset == 0
+
+    def test_transcribe_task_default_none(self):
+        s = Session()
+        assert s._transcribe_task is None
+
+    def test_reset_clears_transcribe_task(self):
+        s = Session()
+        s._transcribe_task = "fake_task_object"
+        s.reset()
+        assert s._transcribe_task is None
