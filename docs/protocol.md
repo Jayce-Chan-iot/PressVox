@@ -2,7 +2,7 @@
 
 适用于 ESP32-S3 ↔ PC 端服务 (Voxa Server) 之间的 WebSocket 通信。
 
-版本：1.0 | 日期：2026-05-27
+版本：1.1 | 日期：2026-05-27
 
 ---
 
@@ -63,7 +63,7 @@ WebSocket 连接同时承载两种帧类型：
 {"type": "stop"}
 ```
 
-**说明**：按下 BTN_STOP。触发转写并通过 WebSocket 返回文本，但**不粘贴到光标**。
+**说明**：按下 BTN_STOP。停止录音 + 转写剩余 → typewrite → 文字保留在对话框等用户确认。
 
 ### 1.4 Agent 动作（BTN_AGENT）
 
@@ -74,10 +74,10 @@ WebSocket 连接同时承载两种帧类型：
 
 | press 值 | 含义 | 行为 |
 |----------|------|------|
-| `"short"` | 短按 BTN_AGENT | 转写 → 文本粘贴到光标（Cmd+V / Ctrl+V） |
-| `"long"` | 长按 BTN_AGENT | 转写 → 调 Claude CLI 执行 → 结果粘贴到光标 |
+| `"short"` | 短按 BTN_AGENT | 转写剩余 → typewrite 输入到对话框 → 按 Enter 发送 |
+| `"long"` | 长按 BTN_AGENT | 转写剩余 → typewrite 输入到对话框 → 按 Enter 发送 |
 
-**说明**：BTN_AGENT 同时触发停止录音 + 输出。如果当前不在 RECORDING 状态，返回错误。
+**说明**：流式模式下，BTN_AGENT 同时触发停止录音 + 转写剩余 + typewrite + Enter。short/long 行为统一，区别由 ESP32 端处理。如果当前不在 RECORDING 状态，返回错误。
 
 ---
 
@@ -103,7 +103,15 @@ WebSocket 连接同时承载两种帧类型：
 
 **说明**：转写成功后返回。文本自动去掉首尾空白。
 
-### 2.3 错误
+### 2.3 增量转写结果（流式模式）
+
+```json
+{"type": "partial_result", "text": "部分转写文本"}
+```
+
+**说明**：流式模式下，检测到语句边界后实时返回。ESP32 可选处理（例如用作 RGB 状态灯提示）。文本为本次 chunk 的完整转写结果，非增量 diff。
+
+### 2.4 错误
 
 ```json
 {"type": "error", "message": "错误描述"}
@@ -144,21 +152,23 @@ WebSocket 连接同时承载两种帧类型：
 
 ---
 
-## 四、完整交互示例
+## 四、流式模式交互示例
 
 ```
 ESP32 → Server:  {"type": "start"}
 Server → ESP32:  {"type": "status", "state": "recording", "session_id": "a1b2c3d4"}
 
-ESP32 → Server:  [Binary: 4B header + 640B PCM]  × N 帧
-ESP32 → Server:  [Binary: 4B header + 640B PCM]
+ESP32 → Server:  [Binary: 4B header + 640B PCM]  × N 帧（持续发送）
 ...
+Server → ESP32:  {"type": "partial_result", "text": "帮我"}          ← 第一个语句边界
+Server → ESP32:  {"type": "partial_result", "text": "写一个"}        ← 第二个语句边界
+Server → ESP32:  {"type": "partial_result", "text": "排序函数"}      ← 第三个语句边界
 
 ESP32 → Server:  {"type": "agent", "press": "short"}
 Server → ESP32:  {"type": "status", "state": "transcribing"}
-Server → ESP32:  {"type": "result", "text": "帮我写一个排序函数"}
+Server → ESP32:  {"type": "result", "text": "函数"}                  ← 转写剩余
 
-（服务端自动粘贴文本到光标位置）
+（服务端自动 typewrite 最后一个 chunk + 按 Enter 发送到 Claude Code）
 ```
 
 ---
