@@ -5,7 +5,7 @@ ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-
 ## 分工与边界
 
 - **ESP32 固件**（朋友负责）：I2S 采集、WebSocket 推流、按键扫描
-- **PC 端服务**（我负责）：`server/` 目录下，FastAPI WebSocket Server + Whisper 转写 + Agent 输出
+- **PC 端服务**（我负责）：`server/` 目录下，已实现并测试（28 tests 通过），macOS 端 mlx-whisper 已安装可用
 
 ## 技术栈与约定
 
@@ -27,12 +27,15 @@ ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-
 ```
 Voxa/server/
 ├── main.py           # FastAPI app + WebSocket endpoint + uvicorn
-├── session.py        # Session 状态机 (IDLE→RECORDING→TRANSCRIBING→OUTPUT→IDLE)
+├── session.py        # Session 状态机 (IDLE→RECORDING→TRANSCRIBING)
 ├── audio.py          # PCM 缓冲 → WAV 写入
 ├── transcriber.py    # Whisper 引擎探测 + 转写
 ├── output.py         # 粘贴(pyautogui) / Claude CLI 执行
-└── config.py         # 常量：端口、模型名、采样率等
+├── config.py         # 常量：端口、模型名、采样率等
+└── tests/            # 28 tests (pytest)
 ```
+
+启动：`python3 -m server.main`，监听 `ws://0.0.0.0:8765/ws`，health check `GET /health`。
 
 ## 关键约束
 
@@ -44,3 +47,5 @@ Voxa/server/
 ## 深入文档
 
 - 详细技术方案：[docs/superpowers/specs/2026-05-27-pc-server-design.md](docs/superpowers/specs/2026-05-27-pc-server-design.md)
+- 实现计划：[docs/superpowers/plans/2026-05-27-pc-server-plan.md](docs/superpowers/plans/2026-05-27-pc-server-plan.md)
+- ESP32 对接协议：[docs/protocol.md](docs/protocol.md)
