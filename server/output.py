@@ -8,7 +8,7 @@ import subprocess
 import pyautogui
 import pyperclip
 
-from server.config import IS_MACOS, AGENT_TIMEOUT
+from server.config import IS_MACOS, AGENT_TIMEOUT, TYPEWRITE_INTERVAL
 
 logger = logging.getLogger(__name__)
 
@@ -53,5 +53,5 @@ def typewrite_text(text: str) -> None:
     """逐字输入文本到当前光标位置（不换行）。"""
     if not text:
         return
-    pyautogui.typewrite(text, interval=0.01)
+    pyautogui.typewrite(text, interval=TYPEWRITE_INTERVAL)
     logger.info("Typewrote %d chars", len(text))
