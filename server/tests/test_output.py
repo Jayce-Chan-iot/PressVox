@@ -53,3 +53,20 @@ def test_execute_agent_nonzero_exit(mock_paste, mock_run, mock_which):
     args = mock_paste.call_args[0][0]
     assert "test" in args
     assert "error" in args.lower()
+
+
+from unittest.mock import patch
+
+
+class TestTypewriteText:
+    def test_typewrite_calls_pyautogui(self):
+        from server.output import typewrite_text
+        with patch("pyautogui.typewrite") as mock_tw:
+            typewrite_text("hello")
+            mock_tw.assert_called_once_with("hello", interval=0.01)
+
+    def test_typewrite_empty_string(self):
+        from server.output import typewrite_text
+        with patch("pyautogui.typewrite") as mock_tw:
+            typewrite_text("")
+            mock_tw.assert_not_called()

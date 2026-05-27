@@ -47,3 +47,11 @@ def execute_agent(prompt: str) -> None:
         paste_text(f"{prompt}\n\n[Agent timed out after {AGENT_TIMEOUT}s]")
     except Exception as exc:
         paste_text(f"{prompt}\n\n[Agent error: {exc}]")
+
+
+def typewrite_text(text: str) -> None:
+    """逐字输入文本到当前光标位置（不换行）。"""
+    if not text:
+        return
+    pyautogui.typewrite(text, interval=0.01)
+    logger.info("Typewrote %d chars", len(text))

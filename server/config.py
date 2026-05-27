@@ -30,3 +30,9 @@ TEMP_DIR: str = tempfile.gettempdir()
 # --- 平台检测 ---
 IS_MACOS: bool = sys.platform == "darwin"
 IS_WINDOWS: bool = sys.platform == "win32"
+
+# --- 流式转写 ---
+SILENCE_THRESHOLD: int = 300        # RMS 振幅阈值，低于此值视为静音
+MIN_SILENCE_FRAMES: int = 25        # 连续静音帧数阈值 (25 × 20ms = 500ms)
+STREAMING_POLL_MS: int = 100        # 流式协程轮询间隔 (毫秒)
+TYPEWRITE_INTERVAL: float = 0.01    # pyautogui.typewrite 逐字间隔 (秒)
