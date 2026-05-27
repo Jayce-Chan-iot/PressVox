@@ -9,3 +9,7 @@ pytest>=8.0.0
 pytest-asyncio>=0.24.0
 httpx>=0.28.0
 websockets>=12.0
+
+# --- Whisper 引擎（按平台手动安装） ---
+# macOS:  pip install mlx-whisper[mlx]
+# Windows: pip install faster-whisper
