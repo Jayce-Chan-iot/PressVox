@@ -58,10 +58,13 @@ async def ws_endpoint(ws: WebSocket) -> None:
             if "text" in data:
                 await _handle_text(ws, data["text"], session)
 
-            elif "bytes" in data and session.can_receive_audio():
-                pcm = data["bytes"][4:]  # skip 4B session_id header
-                if pcm:
-                    session.audio_buf.append(pcm)
+            elif "bytes" in data:
+                raw = data["bytes"]
+                if len(raw) <= 4:
+                    logger.warning("Binary frame too short: %d bytes", len(raw))
+                    continue
+                if session.can_receive_audio():
+                    session.audio_buf.append(raw[4:])
 
     except WebSocketDisconnect:
         logger.info("WebSocket disconnected, session=%s", session.session_id)
@@ -93,13 +96,27 @@ async def _handle_text(ws: WebSocket, raw: str, session: Session) -> None:
             await ws.send_json({"type": "error", "message": str(e)})
 
     elif msg_type == "stop":
+        if session.state != SessionState.RECORDING:
+            await ws.send_json({
+                "type": "error", "message": "No active recording to stop"
+            })
+            return
         await _transcribe_and_output(ws, session, agent_action=None)
 
     elif msg_type == "agent":
         press = msg.get("press", "short")
         action = "execute" if press == "long" else "paste"
-        if session.state == SessionState.RECORDING:
-            await _transcribe_and_output(ws, session, agent_action=action)
+        if session.state != SessionState.RECORDING:
+            await ws.send_json({
+                "type": "error", "message": "No active recording for agent action"
+            })
+            return
+        await _transcribe_and_output(ws, session, agent_action=action)
+
+    else:
+        await ws.send_json({
+            "type": "error", "message": f"Unknown message type: {msg_type}"
+        })
 
 
 async def _transcribe_and_output(
@@ -107,14 +124,7 @@ async def _transcribe_and_output(
     session: Session,
     agent_action: str | None,
 ) -> None:
-    if session.state != SessionState.RECORDING:
-        return
-
-    try:
-        session.stop()
-    except RuntimeError:
-        return
-
+    session.stop()
     await ws.send_json({"type": "status", "state": "transcribing"})
     logger.info("Transcribing %d bytes...", session.audio_buf.byte_count)
 
