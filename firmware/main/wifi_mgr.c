@@ -1,4 +1,6 @@
 #include "wifi_mgr.h"
+#include <stdbool.h>
+#include <stdint.h>
 #include "app_config.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
@@ -55,6 +57,12 @@ bool wifi_is_connected(void) {
     EventBits_t bits = xEventGroupGetBits(s_wifi_event_group);
     return (bits & WIFI_CONNECTED_BIT) != 0;
 }
+
+// Weak stubs for WiFi functions added in ESP-IDF v5.5 (not in v5.4 WiFi lib blob).
+// Our v5.4-era WiFi lib doesn't export these; v5.5 wpa_supplicant references them.
+// Safe defaults: RSNXE=NULL (no WPA3 extended RSN), PMK caching=don't skip.
+const uint8_t * __attribute__((weak)) esp_wifi_sta_get_rsnxe(void) { return NULL; }
+bool __attribute__((weak)) esp_wifi_skip_supp_pmkcaching(void) { return false; }
 
 esp_err_t wifi_wait_connected(int timeout_ms) {
     EventBits_t bits = xEventGroupWaitBits(
