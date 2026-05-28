@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "neat-freak": {
+      "source": "kkkkhazix/khazix-skills",
+      "sourceType": "github",
+      "skillPath": "neat-freak/SKILL.md",
+      "computedHash": "cef335f264e7b53728480f0d9649489f1c8dea883ffe6bbf81980e7fb36e0922"
+    }
+  }
+}
