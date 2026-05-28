@@ -1,0 +1,23 @@
+# PressVox Server 配置文件
+# Dashboard 功能可选：删除 / 重命名本文件即可禁用仪表盘推送，不影响核心语音输入。
+
+# ccsswitch SQLite 数据库路径（用于读取 Token 用量）
+#   macOS 示例: /Users/<用户名>/Library/Application Support/com.ccswitch.app/cc-switch.db
+#   Windows 示例: C:\\Users\\<用户名>\\AppData\\Roaming\\com.ccswitch.app\\cc-switch.db
+ccswitch_db: ""
+
+dashboard:
+  daily_token_limit: 1000000   # 每日 Token 配额上限，0 = 无限制
+  window_poll_sec: 1           # 前台窗口标题检测间隔 (秒)
+  db_poll_sec: 2               # SQLite Token 数据查询间隔 (秒)
+
+# 服务端参数（修改后需重启生效）
+server:
+  port: 8765
+  silence_threshold: 300
+
+# 按键映射（PressVox Desktop 写入，ESP32 行为不变，Server 端解释）
+button_map:
+  short_press: "toggle_recording"
+  double_press: "agent_enter"
+  long_press: "cancel"

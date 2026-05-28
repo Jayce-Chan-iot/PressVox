@@ -1,4 +1,4 @@
-# Voxa — AI 语音小键盘
+# PressVox — AI 语音小键盘
 
 ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-Fi 将麦克风音频推送到电脑端，服务端实时转写为文本并自动输入到 Claude Code 对话框。GC9A01 圆形 LCD 仪表盘实时显示当前目标窗口、Token 用量和每日配额进度。
 
@@ -8,7 +8,7 @@ ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-
 ┌──────────────────────────────────────────────────────────────────┐
 │                         PC 端 (Windows/macOS)                     │
 │  ┌──────────┐   ┌──────────────────┐   ┌──────────────────┐     │
-│  │ ccsswitch │   │   Voxa Server    │   │   Claude Code    │     │
+│  │ ccsswitch │   │   PressVox Server    │   │   Claude Code    │     │
 │  │  token 记录 │◀──│ (FastAPI+uvicorn)│──▶│   对话框输入      │     │
 │  └──────────┘   │  · Whisper 转写   │   └──────────────────┘     │
 │                  │  · Dashboard 推送 │                            │
@@ -52,7 +52,7 @@ python3 -m server.main
 
 配置 `server/config.yaml` 后，服务端自动推送窗口名和 Token 用量到 ESP32 仪表盘。
 
-### Voxa Desktop（上位机管理端）
+### PressVox Desktop（上位机管理端）
 
 Tauri 2.x 桌面应用，提供图形化管理界面：
 
@@ -78,7 +78,7 @@ idf.py -p COM3 flash monitor
 ## 项目结构
 
 ```
-Voxa/
+PressVox /
 ├── server/                      # PC 端服务
 │   ├── server/
 │   │   ├── main.py              # FastAPI + WebSocket endpoint + 流式协程
@@ -138,7 +138,7 @@ ESP32 固件请参照 [docs/protocol.md](docs/protocol.md)（v1.4）实现对接
 - [PC 服务端设计](docs/superpowers/specs/2026-05-27-pc-server-design.md) — 初始技术方案
 - [流式转写设计](docs/superpowers/specs/2026-05-27-server-streaming-design.md) — RMS 静音检测 + 增量转写
 - [ESP32 固件设计](docs/superpowers/specs/2026-05-28-esp32-firmware-mvp.md) — 固件架构 + 实施计划
-- [桌面端使用指南](docs/desktop-user-guide.md) — Voxa Desktop 上位机使用说明
+- [桌面端使用指南](docs/desktop-user-guide.md) — PressVox Desktop 上位机使用说明
 - [LCD 仪表盘设计](docs/superpowers/specs/2026-05-28-lcd-dashboard-design.md) — GC9A01 + LVGL + Token 可视化
 
 ## 运行测试

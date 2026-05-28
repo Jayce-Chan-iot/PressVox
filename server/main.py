@@ -1,4 +1,4 @@
-"""Voxa WebSocket 服务端入口。
+""" PressVox WebSocket 服务端入口。
 
 启动方式:
     python -m server.main
@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import os
+import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,6 +22,7 @@ from server.session import Session, SessionState
 from server.silence_detector import SilenceDetector
 from server.output import typewrite_text
 from server.transcriber import detect_engine, transcribe, EngineType
+from server.dashboard import DashboardCollector
 from server.config import (
     SILENCE_THRESHOLD, MIN_SILENCE_FRAMES,
     STREAMING_POLL_MS, TEMP_DIR, SAMPLE_RATE, BIT_DEPTH, CHANNELS,
@@ -31,16 +33,18 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
-logger = logging.getLogger("voxa")
+logger = logging.getLogger("pressvox")
 
-app = FastAPI(title="Voxa Server")
+app = FastAPI(title="PressVox Server")
 
 engine: EngineType | None = None
+_start_time: float = 0.0
 
 
 @app.on_event("startup")
 async def startup() -> None:
-    global engine
+    global engine, _start_time
+    _start_time = time.time()
     engine = detect_engine()
     if engine is None:
         logger.error(
@@ -49,18 +53,28 @@ async def startup() -> None:
             "or set OPENAI_API_KEY env var."
         )
         raise SystemExit(1)
-    logger.info("Voxa server ready, engine=%s", engine.name)
+    logger.info(" PressVox server ready, engine=%s", engine.name)
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "engine": engine.name if engine else "none"}
+    uptime = int(time.time() - _start_time) if _start_time > 0 else 0
+    return {
+        "status": "ok",
+        "engine": engine.name if engine else "none",
+        "uptime_seconds": uptime,
+    }
 
 
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
     await ws.accept()
     session = Session()
+
+    collector = DashboardCollector.from_config()
+    dashboard_task = None
+    if collector is not None:
+        dashboard_task = asyncio.create_task(collector.run(ws))
 
     try:
         while True:
@@ -85,6 +99,13 @@ async def ws_endpoint(ws: WebSocket) -> None:
             await ws.send_json({"type": "error", "message": str(exc)})
         except Exception:
             pass
+    finally:
+        if dashboard_task is not None:
+            dashboard_task.cancel()
+            try:
+                await dashboard_task
+            except asyncio.CancelledError:
+                pass
 
 
 async def _handle_text(ws: WebSocket, raw: str, session: Session) -> None:
@@ -102,6 +123,10 @@ async def _handle_text(ws: WebSocket, raw: str, session: Session) -> None:
         await _handle_stop(ws, session)
     elif msg_type == "agent":
         await _handle_agent(ws, session, msg.get("press", "short"))
+    elif msg_type == "cancel":
+        await _handle_cancel(ws, session)
+    elif msg_type == "telemetry":
+        logger.debug("Telemetry: %s", msg)
     else:
         await ws.send_json({
             "type": "error", "message": f"Unknown message type: {msg_type}"
@@ -139,6 +164,25 @@ async def _handle_agent(ws: WebSocket, session: Session, press: str) -> None:
         })
         return
     await _finish_streaming(ws, session, press_enter=True)
+
+
+async def _handle_cancel(ws: WebSocket, session: Session) -> None:
+    """Cancel current recording — discard everything, no transcription."""
+    if session.state != SessionState.RECORDING:
+        await ws.send_json({
+            "type": "error", "message": "No active recording to cancel"
+        })
+        return
+    task = session._transcribe_task
+    if task is not None:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        session._transcribe_task = None
+    session.cancel()
+    logger.info("Session %s cancelled by client", session.session_id)
 
 
 async def _finish_streaming(
@@ -236,7 +280,7 @@ async def _streaming_transcribe(ws: WebSocket, session: Session) -> None:
 
 def _write_chunk_wav(pcm_data: bytes) -> str:
     """Write PCM data to a temporary WAV file, return path."""
-    filename = f"voxa_chunk_{os.getpid()}_{id(pcm_data)}.wav"
+    filename = f"pressvox_chunk_{os.getpid()}_{id(pcm_data)}.wav"
     path = os.path.join(TEMP_DIR, filename)
     with wave.open(path, "wb") as wf:
         wf.setnchannels(CHANNELS)
@@ -287,4 +331,5 @@ async def _transcribe_remaining(session: Session) -> str:
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8765, log_level="info")
+    from server.config import WS_PORT
+    uvicorn.run(app, host="0.0.0.0", port=WS_PORT, log_level="info")

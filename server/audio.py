@@ -41,7 +41,7 @@ class AudioBuffer:
         if self._buf.tell() == 0:
             raise ValueError("No audio data to write")
 
-        filename = f"voxa_{session_id}_{int(time.time())}.wav"
+        filename = f"pressvox_{session_id}_{int(time.time())}.wav"
         path = os.path.join(TEMP_DIR, filename)
 
         pcm = self._buf.getvalue()

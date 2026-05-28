@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Voxa Desktop",
+  "productName": "PressVox Desktop",
   "version": "0.1.0",
-  "identifier": "com.voxa.desktop",
+  "identifier": "com.pressvox.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Voxa Desktop",
+        "title": "PressVox Desktop",
         "width": 680,
         "height": 460,
         "minWidth": 520,

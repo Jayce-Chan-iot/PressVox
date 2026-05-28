@@ -1,4 +1,4 @@
-# Voxa — AI 语音小键盘
+# PressVox — AI 语音小键盘
 
 ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-Fi 将麦克风音频推送到电脑端转写，结果交给 AI Agent。GC9A01 圆屏仪表盘实时显示窗口名和 Token 用量。
 
@@ -27,7 +27,7 @@ ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-
 ## 项目结构
 
 ```
-Voxa/
+PressVox /
 ├── server/                      # PC 端服务
 │   ├── server/
 │   │   ├── main.py              # FastAPI + WebSocket endpoint + 流式协程
@@ -99,5 +99,5 @@ Firmware 构建：`cd firmware && idf.py set-target esp32s3 && idf.py build`。
 - ESP32 固件计划：[docs/superpowers/plans/2026-05-28-esp32-firmware-mvp.md](docs/superpowers/plans/2026-05-28-esp32-firmware-mvp.md)
 - LCD 仪表盘设计：[docs/superpowers/specs/2026-05-28-lcd-dashboard-design.md](docs/superpowers/specs/2026-05-28-lcd-dashboard-design.md)
 - LCD 仪表盘计划：[docs/superpowers/plans/2026-05-28-lcd-dashboard-plan.md](docs/superpowers/plans/2026-05-28-lcd-dashboard-plan.md)
-- Voxa Desktop 设计：[docs/superpowers/specs/2026-05-28-voxa-desktop-design.md](docs/superpowers/specs/2026-05-28-voxa-desktop-design.md)
-- Voxa Desktop 计划：[docs/superpowers/plans/2026-05-28-voxa-desktop-plan.md](docs/superpowers/plans/2026-05-28-voxa-desktop-plan.md)
+- PressVox Desktop 设计：[docs/superpowers/specs/2026-05-28-pressvox-desktop-design.md](docs/superpowers/specs/2026-05-28-pressvox-desktop-design.md)
+- PressVox Desktop 计划：[docs/superpowers/plans/2026-05-28-pressvox-desktop-plan.md](docs/superpowers/plans/2026-05-28-pressvox-desktop-plan.md)

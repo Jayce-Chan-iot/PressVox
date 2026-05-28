@@ -9,7 +9,7 @@ pub fn build_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let stop_server = MenuItemBuilder::with_id("stop_server", "Stop Server").build(app)?;
     let start_server = MenuItemBuilder::with_id("start_server", "Start Server").build(app)?;
     let preferences = MenuItemBuilder::with_id("preferences", "Preferences...").build(app)?;
-    let quit = MenuItemBuilder::with_id("quit", "Quit Voxa").build(app)?;
+    let quit = MenuItemBuilder::with_id("quit", "Quit PressVox").build(app)?;
 
     let menu = MenuBuilder::new(app)
         .item(&dashboard)
@@ -21,9 +21,9 @@ pub fn build_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .item(&quit)
         .build()?;
 
-    let _tray = TrayIconBuilder::with_id("voxa-tray")
+    let _tray = TrayIconBuilder::with_id("pressvox-tray")
         .menu(&menu)
-        .tooltip("Voxa Desktop")
+        .tooltip("PressVox Desktop")
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "dashboard" => {
                 if let Some(window) = app.get_webview_window("main") {

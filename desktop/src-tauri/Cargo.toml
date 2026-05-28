@@ -1,12 +1,12 @@
 [package]
-name = "voxa-desktop"
+name = "pressvox-desktop"
 version = "0.1.0"
-description = "Voxa Desktop — AI voice input terminal"
+description = "PressVox Desktop — AI voice input terminal"
 authors = ["you"]
 edition = "2021"
 
 [lib]
-name = "voxa_desktop"
+name = "pressvox_desktop"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

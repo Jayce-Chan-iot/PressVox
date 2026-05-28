@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 实现 Voxa PC 端 WebSocket 服务，接收 ESP32 音频推流，Whisper 转写，输出到光标或 Claude CLI。
+**Goal:** 实现  PressVox PC 端 WebSocket 服务，接收 ESP32 音频推流，Whisper 转写，输出到光标或 Claude CLI。
 
 **Architecture:** Python FastAPI 单体服务，WebSocket endpoint 接收 binary PCM + JSON 控制信号，内部 session 状态机管理录音生命周期，Whisper 引擎按平台自动选择（mlx-whisper / faster-whisper / API fallback），转写结果通过 pyautogui 粘贴或 subprocess 调 Claude CLI。
 
@@ -13,17 +13,17 @@
 ### Task 1: 项目初始化
 
 **Files:**
-- Create: `Voxa/server/__init__.py`
-- Create: `Voxa/server/requirements.txt`
-- Create: `Voxa/server/config.py`
-- Create: `Voxa/server/tests/__init__.py`
+- Create: ` PressVox /server/__init__.py`
+- Create: ` PressVox /server/requirements.txt`
+- Create: ` PressVox /server/config.py`
+- Create: ` PressVox /server/tests/__init__.py`
 
 - [ ] **Step 1: 创建 __init__.py 文件**
 
 ```bash
-mkdir -p Voxa/server/tests
-touch Voxa/server/__init__.py
-touch Voxa/server/tests/__init__.py
+mkdir -p  PressVox /server/tests
+touch  PressVox /server/__init__.py
+touch  PressVox /server/tests/__init__.py
 ```
 
 - [ ] **Step 2: 创建 requirements.txt**
@@ -44,7 +44,7 @@ websockets>=12.0
 
 安装：
 ```bash
-pip install -r Voxa/server/requirements.txt
+pip install -r  PressVox /server/requirements.txt
 ```
 
 按平台手动安装 Whisper 引擎：
@@ -54,7 +54,7 @@ pip install -r Voxa/server/requirements.txt
 - [ ] **Step 3: 创建 config.py**
 
 ```python
-"""Voxa 服务端配置常量。"""
+""" PressVox 服务端配置常量。"""
 import sys
 import tempfile
 
@@ -89,14 +89,14 @@ IS_WINDOWS = sys.platform == "win32"
 - [ ] **Step 4: 验证 config 和依赖**
 
 ```bash
-cd Voxa && python -c "from server.config import *; print(f'OK: {BYTES_PER_FRAME} bytes/frame, platform={sys.platform}')"
+cd  PressVox && python -c "from server.config import *; print(f'OK: {BYTES_PER_FRAME} bytes/frame, platform={sys.platform}')"
 python -c "import fastapi; import uvicorn; import pyperclip; import pyautogui; print('All deps OK')"
 ```
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Voxa/server/
+git add  PressVox /server/
 git commit -m "feat: project init with config and dependencies"
 ```
 
@@ -105,8 +105,8 @@ git commit -m "feat: project init with config and dependencies"
 ### Task 2: Session 状态机
 
 **Files:**
-- Create: `Voxa/server/session.py`
-- Test: `Voxa/server/tests/test_session.py`
+- Create: ` PressVox /server/session.py`
+- Test: ` PressVox /server/tests/test_session.py`
 
 - [ ] **Step 1: 写测试**
 
@@ -211,7 +211,7 @@ def test_full_lifecycle():
 - [ ] **Step 2: 运行测试确认失败**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_session.py -v
+cd  PressVox && python -m pytest server/tests/test_session.py -v
 ```
 Expected: 全部 FAIL (Session 类不存在)
 
@@ -282,7 +282,7 @@ class Session:
 
 - [ ] **Step 4: 先实现 audio.py 的最小存根（Session 依赖它）**
 
-`Voxa/server/audio.py` — 创建占位符让 session.py 能导入：
+` PressVox /server/audio.py` — 创建占位符让 session.py 能导入：
 
 ```python
 """PCM 音频缓冲与 WAV 文件写入。"""
@@ -339,14 +339,14 @@ class AudioBuffer:
 - [ ] **Step 5: 运行 session 测试通过**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_session.py -v
+cd  PressVox && python -m pytest server/tests/test_session.py -v
 ```
 Expected: 全部 PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add Voxa/server/audio.py Voxa/server/session.py Voxa/server/tests/test_session.py
+git add  PressVox /server/audio.py  PressVox /server/session.py  PressVox /server/tests/test_session.py
 git commit -m "feat: add session state machine with audio buffer"
 ```
 
@@ -355,7 +355,7 @@ git commit -m "feat: add session state machine with audio buffer"
 ### Task 3: Audio Pipeline 完善测试
 
 **Files:**
-- Test: `Voxa/server/tests/test_audio.py`
+- Test: ` PressVox /server/tests/test_audio.py`
 
 audio.py 已在 Task 2 中实现。本 Task 补充独立单元测试。
 
@@ -443,14 +443,14 @@ def test_clear_after_write_allows_reuse():
 - [ ] **Step 2: 运行测试确认通过**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_audio.py -v
+cd  PressVox && python -m pytest server/tests/test_audio.py -v
 ```
 Expected: 全部 PASS (audio.py 已在 Task 2 实现)
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Voxa/server/tests/test_audio.py
+git add  PressVox /server/tests/test_audio.py
 git commit -m "test: add audio pipeline unit tests"
 ```
 
@@ -459,8 +459,8 @@ git commit -m "test: add audio pipeline unit tests"
 ### Task 4: Transcriber (Whisper 引擎选择 + 转写)
 
 **Files:**
-- Create: `Voxa/server/transcriber.py`
-- Test: `Voxa/server/tests/test_transcriber.py`
+- Create: ` PressVox /server/transcriber.py`
+- Test: ` PressVox /server/tests/test_transcriber.py`
 
 - [ ] **Step 1: 写测试**
 
@@ -497,7 +497,7 @@ def test_transcribe_raises_when_engine_is_none():
 - [ ] **Step 2: 运行测试确认失败**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_transcriber.py -v
+cd  PressVox && python -m pytest server/tests/test_transcriber.py -v
 ```
 Expected: FAIL (transcriber 模块不存在)
 
@@ -586,14 +586,14 @@ def _transcribe_api(path: str) -> str:
 - [ ] **Step 4: 运行测试**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_transcriber.py -v
+cd  PressVox && python -m pytest server/tests/test_transcriber.py -v
 ```
 Expected: PASS (依赖 mock，不触发实际 import)
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Voxa/server/transcriber.py Voxa/server/tests/test_transcriber.py
+git add  PressVox /server/transcriber.py  PressVox /server/tests/test_transcriber.py
 git commit -m "feat: add Whisper engine detection and transcription"
 ```
 
@@ -602,8 +602,8 @@ git commit -m "feat: add Whisper engine detection and transcription"
 ### Task 5: Output Dispatcher (粘贴 + Agent CLI)
 
 **Files:**
-- Create: `Voxa/server/output.py`
-- Test: `Voxa/server/tests/test_output.py`
+- Create: ` PressVox /server/output.py`
+- Test: ` PressVox /server/tests/test_output.py`
 
 - [ ] **Step 1: 写测试**
 
@@ -668,7 +668,7 @@ def test_execute_agent_nonzero_exit(mock_paste, mock_run, mock_which):
 - [ ] **Step 2: 运行测试确认失败**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_output.py -v
+cd  PressVox && python -m pytest server/tests/test_output.py -v
 ```
 Expected: FAIL (output 模块不存在)
 
@@ -729,14 +729,14 @@ def execute_agent(prompt: str) -> None:
 - [ ] **Step 4: 运行测试**
 
 ```bash
-cd Voxa && python -m pytest server/tests/test_output.py -v
+cd  PressVox && python -m pytest server/tests/test_output.py -v
 ```
 Expected: 全部 PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Voxa/server/output.py Voxa/server/tests/test_output.py
+git add  PressVox /server/output.py  PressVox /server/tests/test_output.py
 git commit -m "feat: add output dispatcher (paste + Claude CLI)"
 ```
 
@@ -745,12 +745,12 @@ git commit -m "feat: add output dispatcher (paste + Claude CLI)"
 ### Task 6: WebSocket Server 主入口
 
 **Files:**
-- Create: `Voxa/server/main.py`
+- Create: ` PressVox /server/main.py`
 
 - [ ] **Step 1: 实现 main.py**
 
 ```python
-"""Voxa WebSocket 服务端入口。
+""" PressVox WebSocket 服务端入口。
 
 启动方式:
     python -m server.main
@@ -774,7 +774,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("voxa")
 
-app = FastAPI(title="Voxa Server")
+app = FastAPI(title="PressVox Server")
 
 engine: EngineType | None = None
 
@@ -790,7 +790,7 @@ async def startup() -> None:
             "or set OPENAI_API_KEY env var."
         )
         raise SystemExit(1)
-    logger.info("Voxa server ready, engine=%s", engine.name)
+    logger.info(" PressVox server ready, engine=%s", engine.name)
 
 
 @app.get("/health")
@@ -898,8 +898,8 @@ if __name__ == "__main__":
 - [ ] **Step 2: 验证服务启动**
 
 ```bash
-cd Voxa && python -m server.main
-# 应输出: Voxa server ready, engine=mlx / faster_whisper / API
+cd  PressVox && python -m server.main
+# 应输出:  PressVox server ready, engine=mlx / faster_whisper / API
 # Ctrl+C 停止
 ```
 
@@ -912,7 +912,7 @@ curl http://localhost:8765/health
 - [ ] **Step 3: Commit**
 
 ```bash
-git add Voxa/server/main.py
+git add  PressVox /server/main.py
 git commit -m "feat: add WebSocket server entry point"
 ```
 
@@ -921,7 +921,7 @@ git commit -m "feat: add WebSocket server entry point"
 ### Task 7: 集成冒烟测试
 
 **Files:**
-- Create: `Voxa/server/tests/test_integration.py`
+- Create: ` PressVox /server/tests/test_integration.py`
 - 无新源码
 
 - [ ] **Step 1: 写端到端帧格式测试**
@@ -974,7 +974,7 @@ def test_binary_frame_empty_pcm():
 - [ ] **Step 2: 运行测试**
 
 ```bash
-cd Voxa && python -m pytest server/tests/ -v
+cd  PressVox && python -m pytest server/tests/ -v
 ```
 Expected: 全部 PASS
 
@@ -982,7 +982,7 @@ Expected: 全部 PASS
 
 启动服务：
 ```bash
-cd Voxa && python -m server.main
+cd  PressVox && python -m server.main
 ```
 
 另开终端，用 Python 脚本模拟 ESP32：
@@ -1031,7 +1031,7 @@ asyncio.run(mock_esp32())
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Voxa/server/tests/test_integration.py
+git add  PressVox /server/tests/test_integration.py
 git commit -m "test: add integration and smoke tests"
 ```
 

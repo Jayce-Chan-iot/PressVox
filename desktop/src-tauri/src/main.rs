@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    voxa_desktop::run();
+    pressvox_desktop::run();
 }

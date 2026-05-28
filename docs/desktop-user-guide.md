@@ -1,23 +1,23 @@
-# Voxa Desktop 使用指南
+# PressVox Desktop 使用指南
 
-Voxa Desktop 是 Voxa AI 语音小键盘的上位机管理工具，运行在您的电脑上（macOS / Windows），通过图形界面来管理语音输入服务、查看 Token 用量、自定义按键功能和查看运行日志。
+PressVox Desktop 是  PressVox AI 语音小键盘的上位机管理工具，运行在您的电脑上（macOS / Windows），通过图形界面来管理语音输入服务、查看 Token 用量、自定义按键功能和查看运行日志。
 
 ---
 
-## 1. 认识 Voxa Desktop
+## 1. 认识 PressVox Desktop
 
 ### 它是什么？
 
-Voxa Desktop 是一个桌面管理程序，负责：
+PressVox Desktop 是一个桌面管理程序，负责：
 
-- **启动和停止** 后台语音转写服务（Voxa Server）
+- **启动和停止** 后台语音转写服务（PressVox Server）
 - **显示 Token 用量** —— 您今天和当前会话消耗了多少 AI Token
 - **自定义按键** —— 修改 ESP32 小键盘上单按、双击、长按三种操作分别触发什么动作
 - **查看运行日志** —— 了解语音服务是否正常、有没有报错
 
 ### 系统托盘
 
-Voxa Desktop 启动后，会在电脑右上角（macOS）或右下角（Windows）的系统托盘区域显示一个图标。**关闭主窗口不会退出程序**，它会继续在后台运行。
+PressVox Desktop 启动后，会在电脑右上角（macOS）或右下角（Windows）的系统托盘区域显示一个图标。**关闭主窗口不会退出程序**，它会继续在后台运行。
 
 左键点击托盘图标 → 打开主窗口
 右键点击托盘图标 → 弹出菜单：
@@ -28,17 +28,17 @@ Voxa Desktop 启动后，会在电脑右上角（macOS）或右下角（Windows�
 | Stop Server | 停止后台语音转写服务 |
 | Start Server | 启动后台语音转写服务 |
 | Preferences... | 打开设置页面 |
-| Quit Voxa | 完全退出程序（同时停止语音服务） |
+| Quit PressVox | 完全退出程序（同时停止语音服务） |
 
 ---
 
 ## 2. 主窗口概览
 
-打开 Voxa Desktop 后，您会看到一个 680×460 的窗口，分为三个区域：
+打开 PressVox Desktop 后，您会看到一个 680×460 的窗口，分为三个区域：
 
 ```
 ┌──────────────────────────────────────────┐
-│  ●  ●  ●   Voxa Desktop                  │   ← 标题栏
+│  ●  ●  ●   PressVox Desktop                  │   ← 标题栏
 ├──────┬───────────────────────────────────┤
 │      │                                   │
 │ 图标  │         内容区域                   │   ← 点左侧图标切换
@@ -157,7 +157,7 @@ Daily Usage 卡片下方有一个进度条：
 
 ## 6. Settings（设置）
 
-修改 Voxa Desktop 和后台服务的各项配置。
+修改 PressVox Desktop 和后台服务的各项配置。
 
 ### 6.1 Daily Quota（每日配额）
 
@@ -177,9 +177,9 @@ Daily Usage 卡片下方有一个进度条：
 
 | 开关 | 说明 |
 |------|------|
-| Start server on app launch | 打开 Voxa Desktop 时自动启动后台语音服务 |
+| Start server on app launch | 打开 PressVox Desktop 时自动启动后台语音服务 |
 | Minimize to tray on close | 关闭主窗口时最小化到托盘而不是退出程序 |
-| Launch on system startup | 开机自动启动 Voxa Desktop |
+| Launch on system startup | 开机自动启动 PressVox Desktop |
 
 ### 6.4 Appearance（外观）
 
@@ -193,7 +193,7 @@ Daily Usage 卡片下方有一个进度条：
 
 ### 开始使用
 
-1. 打开 Voxa Desktop
+1. 打开 PressVox Desktop
 2. 确认左下角状态栏 Server 指示灯为绿色（如不是，点击托盘菜单的 Start Server）
 3. 确保 ESP32 小键盘已通电并连接 Wi-Fi
 4. 确认状态栏 ESP32 指示灯为绿色
@@ -206,7 +206,7 @@ Daily Usage 卡片下方有一个进度条：
 
 ### 完全退出
 
-- 右键点击托盘图标 → Quit Voxa
+- 右键点击托盘图标 → Quit PressVox 
 - 语音服务会同时停止
 
 ---

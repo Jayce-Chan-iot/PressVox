@@ -9,7 +9,7 @@ interface LogEntry {
 }
 
 const MOCK_LOGS: LogEntry[] = [
-  { ts: "16:32:01", level: "INFO", text: "Voxa server ready, engine=mlx" },
+  { ts: "16:32:01", level: "INFO", text: "PressVox server ready, engine=mlx" },
   { ts: "16:32:05", level: "INFO", text: "Session a1b2c3d4 started (streaming)" },
   { ts: "16:32:08", level: "INFO", text: "Typewrote 12 chars" },
   { ts: "16:32:12", level: "WARN", text: "Binary frame too short: 2 bytes" },

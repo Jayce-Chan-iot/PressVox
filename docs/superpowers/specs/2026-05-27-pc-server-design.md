@@ -1,12 +1,12 @@
 # PC 端服务端技术方案：WebSocket + Whisper + AI Agent
 
-日期：2026-05-27 | 项目：Voxa AI 语音小键盘 | 阶段：MVP
+日期：2026-05-27 | 项目： PressVox AI 语音小键盘 | 阶段：MVP
 
 ---
 
 ## 1. 项目背景与分工
 
-Voxa 是一个 ESP32-S3 AI 语音输入终端——一个带麦克风和三个按键的小键盘设备，通过 Wi-Fi WebSocket 将音频流推送到电脑端进行语音转写，最后交给 AI Agent 执行。
+PressVox 是一个 ESP32-S3 AI 语音输入终端——一个带麦克风和三个按键的小键盘设备，通过 Wi-Fi WebSocket 将音频流推送到电脑端进行语音转写，最后交给 AI Agent 执行。
 
 分工：
 - **朋友**：ESP32-S3 固件（I2S 麦克风采集、WebSocket 推流、按键扫描）
@@ -145,7 +145,7 @@ WAV 格式：16kHz, 16bit, Mono, PCM。
 ## 10. 项目文件结构
 
 ```
-Voxa/server/
+PressVox /server/
 ├── main.py           # FastAPI app + WebSocket endpoint + uvicorn 启动
 ├── session.py        # Session 类 + 状态机逻辑
 ├── audio.py          # PCM buffer → WAV 写入
