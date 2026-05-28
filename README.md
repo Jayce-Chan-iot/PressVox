@@ -138,6 +138,7 @@ ESP32 固件请参照 [docs/protocol.md](docs/protocol.md)（v1.4）实现对接
 - [PC 服务端设计](docs/superpowers/specs/2026-05-27-pc-server-design.md) — 初始技术方案
 - [流式转写设计](docs/superpowers/specs/2026-05-27-server-streaming-design.md) — RMS 静音检测 + 增量转写
 - [ESP32 固件设计](docs/superpowers/specs/2026-05-28-esp32-firmware-mvp.md) — 固件架构 + 实施计划
+- [桌面端使用指南](docs/desktop-user-guide.md) — Voxa Desktop 上位机使用说明
 - [LCD 仪表盘设计](docs/superpowers/specs/2026-05-28-lcd-dashboard-design.md) — GC9A01 + LVGL + Token 可视化
 
 ## 运行测试
