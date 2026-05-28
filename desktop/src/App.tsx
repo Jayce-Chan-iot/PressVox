@@ -1,51 +1,30 @@
 import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
-import "./App.css";
+import Sidebar from "./components/Sidebar";
+import StatusBar from "./components/StatusBar";
+import Dashboard from "./pages/Dashboard";
+import ButtonConfig from "./pages/ButtonConfig";
+import Logs from "./pages/Logs";
+import Settings from "./pages/Settings";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+type Page = "dashboard" | "buttons" | "logs" | "settings";
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+export default function App() {
+  const [page, setPage] = useState<Page>("dashboard");
+  const [serverRunning, setServerRunning] = useState(false);
+  const [esp32Online] = useState(false);
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="h-screen flex flex-col bg-background text-foreground">
+      <div className="flex flex-1 min-h-0">
+        <Sidebar active={page} onNavigate={setPage} />
+        <main className="flex-1 min-w-0 overflow-auto p-4">
+          {page === "dashboard" && <Dashboard setServerRunning={setServerRunning} />}
+          {page === "buttons" && <ButtonConfig />}
+          {page === "logs" && <Logs />}
+          {page === "settings" && <Settings />}
+        </main>
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      <StatusBar serverRunning={serverRunning} esp32Online={esp32Online} />
+    </div>
   );
 }
-
-export default App;
