@@ -1,0 +1,45 @@
+name: Build PressVox Desktop
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "10" }
+      - run: pnpm install
+        working-directory: desktop
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build macOS bundle
+        run: pnpm tauri build --bundles dmg
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PressVox-macOS-dmg
+          path: desktop/src-tauri/target/release/bundle/dmg/*.dmg
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: pnpm/action-setup@v4
+        with: { version: "10" }
+      - run: pnpm install
+        working-directory: desktop
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Windows bundle
+        run: pnpm tauri build --bundles msi
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PressVox-Windows-msi
+          path: desktop/src-tauri/target/release/bundle/msi/*.msi
