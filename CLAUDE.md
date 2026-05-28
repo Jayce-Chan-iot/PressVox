@@ -4,17 +4,18 @@ ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-
 
 ## 分工与边界
 
-- **ESP32 固件**（朋友负责实现）：`firmware/` 目录下，ESP-IDF v5.x C 项目，ES8311 I2S 采集、WebSocket 推流、按键扫描、LED 指示、GC9A01 仪表盘
-- **PC 端服务**（我负责）：`server/` 目录下，已实现并测试（52 tests 通过），流式转写已实现，macOS 端 mlx-whisper 已安装可用
+- **ESP32 固件**：`firmware/` 目录下，ESP-IDF v5.5.4 C 项目，ES8311 I2S 采集、WebSocket 推流、按键扫描、LED 指示、GC9A01 仪表盘。固件已完整实现，编译通过生成 `PressVox-esp32s3.bin`（~1.3MB）
+- **PC 端服务**：`server/` 目录下（待后续实现），Python/FastAPI + WebSocket + Whisper 引擎
 
 ## 技术栈与约定
 
-- **Server**: Python 3.9+, FastAPI + uvicorn (ASGI), pyautogui, sqlite3
-- **Firmware**: ESP-IDF v5.x, C, esp_codec_dev, esp_websocket_client, cJSON, LVGL v9.x, FreeRTOS
+- **Server**: Python 3.11+, FastAPI + uvicorn (ASGI), pyautogui, sqlite3
+- **Firmware**: ESP-IDF v5.5.4, C (gnu17), esp_codec_dev, esp_websocket_client, cJSON, LVGL v9.x, FreeRTOS
 - 跨平台 Server：macOS (Apple Silicon) + Windows (i5-13490, RTX 3060Ti)
-- WebSocket 协议：binary 帧传 PCM (4B session_id + int16 samples)，text JSON 传控制信号 + 仪表盘数据
+- WebSocket 协议 v1.4：binary 帧传 PCM (4B session_id + int16 samples)，text JSON 传控制信号 + 仪表盘数据 + telemetry 遥测
 - 音频格式：16kHz / 16bit / Mono PCM，20ms 一帧 = 640 bytes
-- ESP32 单按键交互：短按切换录音、双击 Agent 发送、长按取消
+- ESP32 单按键交互：短按切换录音、双击 Agent 发送、长按取消（本地丢弃 buffer）
+- Telemetry：每 5s 上报 uptime_s / wifi_rssi / fw_version，供上位机监控
 
 ## Whisper 引擎规则
 
@@ -40,48 +41,50 @@ PressVox-esp32s3/
 │   ├── config.yaml              # 用户配置（ccswitch DB 路径、daily_limit 等）
 │   ├── requirements.txt
 │   └── tests/                   # 52 tests (pytest)
-├── firmware/                    # ESP32-S3 固件（ESP-IDF v5.x C 项目）
+├── firmware/                    # ESP32-S3 固件（ESP-IDF v5.5.4 C 项目）
+│   ├── CMakeLists.txt           # 项目入口：project(PressVox-esp32s3)
+│   ├── partitions.csv           # 16MB Flash 分区表（3MB factory）
+│   ├── sdkconfig.defaults       # FreeRTOS/SPIRAM/LVGL/WiFi Kconfig 预设
 │   └── main/
-│       ├── main.c               # 入口：4 个 FreeRTOS 任务 + 模块串联
+│       ├── CMakeLists.txt       # 组件注册（9 个 .c 源文件）
+│       ├── idf_component.yml    # 托管依赖：lvgl, esp_websocket_client, esp_codec_dev
+│       ├── main.c               # 入口：6 个 FreeRTOS 任务 + 3 个 Queue 模块串联
 │       ├── board_pins.h         # GPIO 宏定义（I2C/I2S/Button/LED/Display）
-│       ├── app_config.h         # Wi-Fi/服务器/音频 硬编码配置
-│       ├── ring_buffer.c/h      # 线程安全 Ring Buffer（200ms 缓冲）
-│       ├── wifi_mgr.c/h         # Wi-Fi STA 连接 + 自动重连
-│       ├── led.c/h              # LED 7 种状态模式渲染
-│       ├── button.c/h           # GPIO 中断 + 去抖 + 短按/双击/长按识别
-│       ├── es8311_audio.c/h     # ES8311 codec + I2S DMA 采集
-│       ├── ws_client.c/h        # WebSocket 客户端 + 协议 + 二进制帧组装
-│       ├── lcd.c/h              # GC9A01 SPI 初始化 + LVGL display driver
-│       └── lcd_ui.c/h           # LVGL 控件（窗口名 + Token + 弧形进度条）
+│       ├── app_config.h         # Wi-Fi/服务器/音频 + FW_VERSION + TELEMETRY_MS
+│       ├── ring_buffer.c/h      # 线程安全 Ring Buffer（200ms，portMUX 保护）
+│       ├── wifi_mgr.c/h         # Wi-Fi STA 连接 + 自动重连 + v5.5 弱符号桩
+│       ├── led.c/h              # LED 7 种状态模式（FreeRTOS task 渲染）
+│       ├── button.c/h           # GPIO 中断 + 去抖 + 短按/双击/长按 → cmd_event_t 映射
+│       ├── es8311_audio.c/h     # ES8311 codec + I2S DMA 采集（RX only）
+│       ├── ws_client.c/h        # WebSocket 客户端 + 协议 + binary 帧 + telemetry
+│       ├── lcd.c/h              # GC9A01 SPI + LVGL display driver + lcd_queue 消费
+│       └── lcd_ui.c/h           # LVGL 控件（窗口名 label + Token arc + 配额环）
 ├── docs/
 │   ├── architecture.md          # 系统架构、数据流、模块关系总览
 │   ├── application-guide.md     # 安装、配置、启动、联调指南
-│   ├── protocol.md              # ESP32 ↔ Server WebSocket 协议规范 v1.3
+│   ├── protocol.md              # ESP32 ↔ Server WebSocket 协议规范 v1.4
 │   └── superpowers/             # 设计规格 + 实施计划
 └── CLAUDE.md
 ```
 
 Server 启动：`python3 -m server.main`，监听 `ws://0.0.0.0:8765/ws`，health check `GET /health`。
-Firmware 构建：`cd firmware && idf.py set-target esp32s3 && idf.py build`。
+Firmware 构建：`export PATH="/opt/homebrew/bin:$PATH" && source ~/esp/esp-idf/export.sh && cd firmware && idf.py set-target esp32s3 && idf.py build`。
 
 ## 关键约束
 
 - MVP 不支持多客户端并发（单 session）
-- 已实现流式转写：语句边界检测（RMS 静音检测）→ 增量转写 → typewrite 逐字输入
+- 流式转写：语句边界检测（RMS 静音检测）→ 增量转写 → typewrite 逐字输入
 - 不做 GUI、不做历史持久化、不做 BLE HID
 - 临时 WAV 文件写系统临时目录
-- ESP32 固件代码在 `firmware/` 目录下，但由朋友负责烧录和硬件调试
-- Dashboard 功能可选：无 `config.yaml` 时自动禁用，不影响核心语音输入
+- ESP32 固件需在烧录前修改 `app_config.h` 中的 Wi-Fi SSID/密码/服务器 IP
+- Dashboard 功能可选：无 GC9A01 硬件时 LCD 初始化无影响；无 `config.yaml` 时 Server 端自动禁用数据推送
+- WiFi 库弱符号桩函数：`esp_wifi_sta_get_rsnxe` / `esp_wifi_skip_supp_pmkcaching`（v5.4 WiFi blob 兼容 v5.5 wpa_supplicant）
 
 ## 深入文档
 
 - 架构总览：[docs/architecture.md](docs/architecture.md)
-- PC 服务端设计：[docs/superpowers/specs/2026-05-27-pc-server-design.md](docs/superpowers/specs/2026-05-27-pc-server-design.md)
-- PC 服务端计划：[docs/superpowers/plans/2026-05-27-pc-server-plan.md](docs/superpowers/plans/2026-05-27-pc-server-plan.md)
-- 流式改造设计：[docs/superpowers/specs/2026-05-27-server-streaming-design.md](docs/superpowers/specs/2026-05-27-server-streaming-design.md)
-- 流式改造计划：[docs/superpowers/plans/2026-05-27-server-streaming-plan.md](docs/superpowers/plans/2026-05-27-server-streaming-plan.md)
 - 应用指南：[docs/application-guide.md](docs/application-guide.md)
-- ESP32 对接协议：[docs/protocol.md](docs/protocol.md)
+- ESP32 对接协议 v1.4：[docs/protocol.md](docs/protocol.md)
+- ESP32 新功能说明：[docs/esp32-new-features.md](docs/esp32-new-features.md)
 - ESP32 固件计划：[docs/superpowers/plans/2026-05-28-esp32-firmware-mvp.md](docs/superpowers/plans/2026-05-28-esp32-firmware-mvp.md)
-- LCD 仪表盘设计：[docs/superpowers/specs/2026-05-28-lcd-dashboard-design.md](docs/superpowers/specs/2026-05-28-lcd-dashboard-design.md)
 - LCD 仪表盘计划：[docs/superpowers/plans/2026-05-28-lcd-dashboard-plan.md](docs/superpowers/plans/2026-05-28-lcd-dashboard-plan.md)
