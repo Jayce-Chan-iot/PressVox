@@ -13,6 +13,7 @@ static const char *TAG = "ws";
 
 static esp_websocket_client_handle_t s_client = NULL;
 static bool s_recording = false;
+static bool s_was_recording = false;   // auto-resume after reconnect
 static uint32_t s_session_id = 1;
 static ws_audio_read_cb_t s_audio_read_cb = NULL;
 static ws_audio_reset_cb_t s_audio_reset_cb = NULL;
@@ -24,6 +25,13 @@ static void send_json(const char *json_str) {
     if (s_client && esp_websocket_client_is_connected(s_client)) {
         esp_websocket_client_send_text(s_client, json_str, strlen(json_str), pdMS_TO_TICKS(1000));
         ESP_LOGI(TAG, "TX: %s", json_str);
+    }
+}
+
+static void notify_lcd_recording(bool recording) {
+    if (s_lcd_queue) {
+        lcd_update_t upd = { .type = LCD_UPDATE_RECORDING, .recording = recording };
+        xQueueSend(s_lcd_queue, &upd, 0);
     }
 }
 
@@ -48,13 +56,17 @@ static void handle_text(const char *data, int len) {
 
         if (strcmp(state->valuestring, "recording") == 0) {
             s_recording = true;
+            s_was_recording = true;
             led_event_t evt = LED_SET_RECORDING;
             xQueueSend(s_led_queue, &evt, 0);
+            notify_lcd_recording(true);
             ESP_LOGI(TAG, "State: RECORDING");
         } else if (strcmp(state->valuestring, "transcribing") == 0) {
             s_recording = false;
+            s_was_recording = false;
             led_event_t evt = LED_SET_TRANSCRIBING;
             xQueueSend(s_led_queue, &evt, 0);
+            notify_lcd_recording(false);
             ESP_LOGI(TAG, "State: TRANSCRIBING");
         }
     } else if (strcmp(type_str, "partial_result") == 0) {
@@ -70,6 +82,7 @@ static void handle_text(const char *data, int len) {
         s_recording = false;
         led_event_t evt = LED_SET_IDLE;
         xQueueSend(s_led_queue, &evt, 0);
+        notify_lcd_recording(false);
     } else if (strcmp(type_str, "window_info") == 0) {
         cJSON *name = cJSON_GetObjectItem(root, "name");
         if (s_lcd_queue) {
@@ -108,11 +121,17 @@ static void ws_event_handler(void *arg, esp_event_base_t base,
     switch (event_id) {
     case WEBSOCKET_EVENT_CONNECTED:
         ESP_LOGI(TAG, "WebSocket connected");
+        // Auto-resume recording if we were recording before disconnect
+        if (s_was_recording) {
+            s_session_id++;
+            ESP_LOGI(TAG, "Auto-resume recording → session %lu", (unsigned long)s_session_id);
+            send_json("{\"type\":\"start\"}");
+        }
         break;
 
     case WEBSOCKET_EVENT_DISCONNECTED:
         ESP_LOGW(TAG, "WebSocket disconnected");
-        s_recording = false;
+        s_recording = false;  // stop sending, but keep s_was_recording
         {
             led_event_t e = LED_SET_DISCONNECTED;
             xQueueSend(s_led_queue, &e, 0);
@@ -192,24 +211,31 @@ void ws_client_task(void *arg) {
         if (xQueueReceive(s_cmd_queue, &cmd, 0) == pdTRUE) {
             switch (cmd) {
             case CMD_START:
+                s_was_recording = true;
                 s_session_id++;
                 send_json("{\"type\":\"start\"}");
                 break;
             case CMD_STOP:
                 send_json("{\"type\":\"stop\"}");
                 s_recording = false;
+                s_was_recording = false;
+                notify_lcd_recording(false);
                 break;
             case CMD_AGENT:
-                send_json("{\"type\":\"agent\",\"press\":\"short\"}");
+                send_json("{\"type\":\"agent\",\"press\":\"enter\"}");
                 s_recording = false;
+                s_was_recording = false;
+                notify_lcd_recording(false);
                 break;
             case CMD_CANCEL:
                 s_recording = false;
+                s_was_recording = false;
                 if (s_audio_reset_cb) s_audio_reset_cb();
                 {
                     led_event_t evt = LED_SET_IDLE;
                     xQueueSend(s_led_queue, &evt, 0);
                 }
+                notify_lcd_recording(false);
                 ESP_LOGI(TAG, "Session cancelled");
                 break;
             }

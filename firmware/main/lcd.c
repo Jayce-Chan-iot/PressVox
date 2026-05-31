@@ -6,10 +6,11 @@
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "esp_log.h"
-#include "esp_timer.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/timers.h"
+#include "esp_lcd_panel_io.h"
+#include "esp_lcd_panel_ops.h"
+#include "esp_lcd_panel_vendor.h"
+#include "esp_lcd_gc9a01.h"
+#include "esp_lvgl_port.h"
 #include "lvgl.h"
 #include "lcd_ui.h"
 
@@ -18,267 +19,218 @@ static QueueHandle_t s_lcd_queue = NULL;
 
 #define LCD_H_RES 240
 #define LCD_V_RES 240
-#define LVGL_BUF_LINES 20
-#define LVGL_TICK_MS 5
+#define LCD_SPI_HOST      SPI3_HOST  /* Xiaozhi uses SPI3 to avoid PSRAM/DMA conflicts */
+#define LCD_PCLK_HZ       (40 * 1000 * 1000)
+#define LVGL_BUF_LINES    20
 
-static spi_device_handle_t s_spi;
+static esp_lcd_panel_io_handle_t s_panel_io = NULL;
+static esp_lcd_panel_handle_t    s_panel    = NULL;
 
-// ---------------------------------------------------------------------------
-// SPI helpers
-// ---------------------------------------------------------------------------
-static inline void lcd_cs_low(void)  { gpio_set_level(DISPLAY_CS_IO, 0); }
-static inline void lcd_cs_high(void) { gpio_set_level(DISPLAY_CS_IO, 1); }
-static inline void lcd_dc_cmd(void)  { gpio_set_level(DISPLAY_DC_IO, 0); }
-static inline void lcd_dc_data(void) { gpio_set_level(DISPLAY_DC_IO, 1); }
-
-static void lcd_spi_send(const uint8_t *data, size_t len) {
-    spi_transaction_t t = {
-        .length = len * 8,
-        .tx_buffer = data,
-    };
-    spi_device_transmit(s_spi, &t);
-}
-
-static void lcd_send_cmd(uint8_t cmd) {
-    lcd_dc_cmd();
-    lcd_cs_low();
-    lcd_spi_send(&cmd, 1);
-    lcd_cs_high();
-}
-
-static void lcd_send_data(const uint8_t *data, size_t len) {
-    lcd_dc_data();
-    lcd_cs_low();
-    lcd_spi_send(data, len);
-    lcd_cs_high();
-}
-
-static void lcd_send_byte(uint8_t byte) {
-    lcd_send_data(&byte, 1);
-}
-
-// ---------------------------------------------------------------------------
-// GC9A01 hardware init sequence
-// ---------------------------------------------------------------------------
-static void lcd_set_window(uint16_t xs, uint16_t ys, uint16_t xe, uint16_t ye) {
-    lcd_send_cmd(0x2A);
-    lcd_send_byte(xs >> 8);
-    lcd_send_byte(xs & 0xFF);
-    lcd_send_byte(xe >> 8);
-    lcd_send_byte(xe & 0xFF);
-
-    lcd_send_cmd(0x2B);
-    lcd_send_byte(ys >> 8);
-    lcd_send_byte(ys & 0xFF);
-    lcd_send_byte(ye >> 8);
-    lcd_send_byte(ye & 0xFF);
-
-    lcd_send_cmd(0x2C);
-}
-
-static void lcd_gc9a01_init(void) {
-    // Hardware reset
-    gpio_set_level(DISPLAY_RST_IO, 1);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    gpio_set_level(DISPLAY_RST_IO, 0);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    gpio_set_level(DISPLAY_RST_IO, 1);
-    vTaskDelay(pdMS_TO_TICKS(120));
-
-    // Inter register enable 1 & 2
-    lcd_send_cmd(0xFE);
-    lcd_send_cmd(0xEF);
-
-    // TE: scan frame sync
-    lcd_send_cmd(0x35); lcd_send_byte(0x00);
-
-    // Frame rate = 60Hz
-    lcd_send_cmd(0xE8); lcd_send_byte(0x12); lcd_send_byte(0x00);
-
-    // Power control
-    lcd_send_cmd(0x64); lcd_send_byte(0x03);
-    lcd_send_cmd(0x65); lcd_send_byte(0x06);
-    lcd_send_cmd(0x66); lcd_send_byte(0x07);
-    lcd_send_cmd(0x67); lcd_send_byte(0x20);
-    lcd_send_cmd(0x68); lcd_send_byte(0x0D);
-
-    // Pixel format: 16-bit RGB565
-    lcd_send_cmd(0x3A); lcd_send_byte(0x05);
-
-    // Memory access control
-    lcd_send_cmd(0x36); lcd_send_byte(0x00);
-
-    // Gamma
-    lcd_send_cmd(0x26); lcd_send_byte(0x01);
-
-    // Brightness
-    lcd_send_cmd(0x51); lcd_send_byte(0xFF);
-
-    // Display inversion on (per GC9A01 datasheet suggestion)
-    lcd_send_cmd(0x21);
-
-    // Sleep out
-    lcd_send_cmd(0x11);
-    vTaskDelay(pdMS_TO_TICKS(120));
-
-    // Display on
-    lcd_send_cmd(0x29);
-    vTaskDelay(pdMS_TO_TICKS(20));
-
-    ESP_LOGI(TAG, "GC9A01 init complete");
-}
-
-// ---------------------------------------------------------------------------
-// Backlight PWM
-// ---------------------------------------------------------------------------
+// ============================================================================
+// Backlight — 25kHz PWM (matches xiaozhi: avoids inductor whine)
+// ============================================================================
 static void lcd_backlight_init(void) {
     ledc_timer_config_t timer = {
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .duty_resolution = LEDC_TIMER_10_BIT,
         .timer_num = LEDC_TIMER_0,
-        .freq_hz = 5000,
+        .freq_hz = 25000,
         .clk_cfg = LEDC_AUTO_CLK,
     };
-    ledc_timer_config(&timer);
+    ESP_ERROR_CHECK(ledc_timer_config(&timer));
 
     ledc_channel_config_t ch = {
         .gpio_num = DISPLAY_BL_IO,
         .speed_mode = LEDC_LOW_SPEED_MODE,
         .channel = LEDC_CHANNEL_0,
         .timer_sel = LEDC_TIMER_0,
-        .duty = 512,  // 50%
+        .duty = 1023,  // 100% brightness
         .hpoint = 0,
     };
-    ledc_channel_config(&ch);
-    ESP_LOGI(TAG, "Backlight PWM on GPIO %d", DISPLAY_BL_IO);
+    ESP_ERROR_CHECK(ledc_channel_config(&ch));
+    ESP_LOGI(TAG, "Backlight PWM on GPIO %d @ 25kHz", DISPLAY_BL_IO);
 }
 
-// ---------------------------------------------------------------------------
-// LVGL display flush callback
-// ---------------------------------------------------------------------------
-static void lcd_lvgl_flush_cb(lv_display_t *disp, const lv_area_t *area,
-                               uint8_t *px_map) {
-    uint16_t w = area->x2 - area->x1 + 1;
-    uint16_t h = area->y2 - area->y1 + 1;
-
-    lcd_set_window(area->x1, area->y1, area->x2, area->y2);
-
-    lcd_dc_data();
-    lcd_cs_low();
-
-    // SPI max transaction is 4092 bytes; chunk if needed
-    size_t total = (size_t)w * h * 2;
-    size_t offset = 0;
-    while (offset < total) {
-        size_t chunk = total - offset;
-        if (chunk > 4092) chunk = 4092;
-        lcd_spi_send(px_map + offset, chunk);
-        offset += chunk;
-    }
-
-    lcd_cs_high();
-    lv_display_flush_ready(disp);
-}
-
-// ---------------------------------------------------------------------------
-// FreeRTOS tick source for LVGL
-// ---------------------------------------------------------------------------
-static void lvgl_tick_timer_cb(TimerHandle_t unused) {
-    lv_tick_inc(LVGL_TICK_MS);
-}
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-void lcd_init(QueueHandle_t lcd_queue) {
-    s_lcd_queue = lcd_queue;
-
-    // 1. GPIO: CS, DC, RST
-    gpio_config_t io = {
-        .pin_bit_mask = (1ULL << DISPLAY_CS_IO) | (1ULL << DISPLAY_DC_IO)
-                      | (1ULL << DISPLAY_RST_IO),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    gpio_config(&io);
-    lcd_cs_high();
-
-    // 2. SPI bus
-    spi_bus_config_t bus = {
+// ============================================================================
+// GC9A01 panel init via esp_lcd framework (matches xiaozhi)
+// ============================================================================
+static void lcd_panel_init(void) {
+    // 1. SPI bus — SPI3_HOST like xiaozhi
+    ESP_LOGI(TAG, "Initialize SPI bus (SPI3_HOST)");
+    spi_bus_config_t buscfg = {
         .mosi_io_num = DISPLAY_MOSI_IO,
-        .miso_io_num = -1,  // no read
+        .miso_io_num = -1,
         .sclk_io_num = DISPLAY_SCLK_IO,
         .quadwp_io_num = -1,
         .quadhd_io_num = -1,
-        .max_transfer_sz = 4092,
+        .max_transfer_sz = LCD_H_RES * LCD_V_RES * sizeof(uint16_t),
     };
-    spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO);
+    ESP_ERROR_CHECK(spi_bus_initialize(LCD_SPI_HOST, &buscfg, SPI_DMA_CH_AUTO));
 
-    // 3. SPI device
-    spi_device_interface_config_t dev = {
-        .mode = 0,
-        .clock_speed_hz = 40 * 1000 * 1000,  // 40 MHz
-        .spics_io_num = -1,  // manual CS
-        .queue_size = 1,
+    // 2. Panel IO (SPI transport)
+    ESP_LOGI(TAG, "Install panel IO (SPI mode 0, %d MHz)", LCD_PCLK_HZ / 1000000);
+    esp_lcd_panel_io_spi_config_t io_config = {
+        .cs_gpio_num = DISPLAY_CS_IO,
+        .dc_gpio_num = DISPLAY_DC_IO,
+        .spi_mode = 0,
+        .pclk_hz = LCD_PCLK_HZ,
+        .trans_queue_depth = 1,
+        .on_color_trans_done = NULL,
+        .user_ctx = NULL,
+        .lcd_cmd_bits = 8,
+        .lcd_param_bits = 8,
+        .flags = {
+            .dc_low_on_data = 0,
+            .octal_mode = 0,
+            .quad_mode = 0,
+            .sio_mode = 0,
+            .lsb_first = 0,
+            .cs_high_active = 0,
+        },
     };
-    spi_bus_add_device(SPI2_HOST, &dev, &s_spi);
+    ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(LCD_SPI_HOST, &io_config, &s_panel_io));
 
-    // 4. GC9A01 init
-    lcd_gc9a01_init();
+    // 3. GC9A01 panel driver — BGR endian like xiaozhi
+    ESP_LOGI(TAG, "Install GC9A01 panel driver (BGR endian, mirror_x=true)");
+    esp_lcd_panel_dev_config_t panel_config = {
+        .reset_gpio_num = DISPLAY_RST_IO,
+        .rgb_endian = LCD_RGB_ENDIAN_BGR,
+        .bits_per_pixel = 16,
+        .flags = {
+            .reset_active_high = 0,
+        },
+        .vendor_config = NULL,
+    };
+    ESP_ERROR_CHECK(esp_lcd_new_panel_gc9a01(s_panel_io, &panel_config, &s_panel));
 
-    // 5. Backlight
-    lcd_backlight_init();
+    // 4. Init sequence — mirror xiaozhi order
+    ESP_ERROR_CHECK(esp_lcd_panel_reset(s_panel));
+    ESP_ERROR_CHECK(esp_lcd_panel_init(s_panel));
+    ESP_ERROR_CHECK(esp_lcd_panel_invert_color(s_panel, true));
+    ESP_ERROR_CHECK(esp_lcd_panel_mirror(s_panel, true, false));
 
-    // 6. LVGL init
+    // 5. Draw white screen before turning on (prevents random-data flash)
+    uint16_t *white_buf = heap_caps_malloc(LCD_H_RES * sizeof(uint16_t), MALLOC_CAP_DMA);
+    if (white_buf) {
+        memset(white_buf, 0xFF, LCD_H_RES * sizeof(uint16_t));
+        for (int y = 0; y < LCD_V_RES; y++) {
+            esp_lcd_panel_draw_bitmap(s_panel, 0, y, LCD_H_RES, y + 1, white_buf);
+        }
+        free(white_buf);
+    }
+
+    // 6. Turn display on
+    esp_err_t err = esp_lcd_panel_disp_on_off(s_panel, true);
+    if (err == ESP_ERR_NOT_SUPPORTED) {
+        ESP_LOGW(TAG, "Panel does not support disp_on_off; assuming ON");
+    } else {
+        ESP_ERROR_CHECK(err);
+    }
+
+    ESP_LOGI(TAG, "GC9A01 panel ready");
+}
+
+// ============================================================================
+// LVGL port init — matches xiaozhi SpiLcdDisplay constructor
+// ============================================================================
+static void lvgl_port_setup(void) {
+    ESP_LOGI(TAG, "Initialize LVGL core");
     lv_init();
 
-    // 7. Display
-    static uint8_t lvgl_buf[LCD_H_RES * LVGL_BUF_LINES * 2];  // RGB565
-    lv_display_t *disp = lv_display_create(LCD_H_RES, LCD_V_RES);
-    lv_display_set_flush_cb(disp, lcd_lvgl_flush_cb);
-    lv_display_set_buffers(disp, lvgl_buf, NULL, sizeof(lvgl_buf),
-                           LV_DISPLAY_RENDER_MODE_PARTIAL);
+    ESP_LOGI(TAG, "Initialize LVGL port (tasks, mutex, DMA)");
+    lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
+    port_cfg.task_priority = 1;
+#if CONFIG_SOC_CPU_CORES_NUM > 1
+    port_cfg.task_affinity = 1;
+#endif
+    ESP_ERROR_CHECK(lvgl_port_init(&port_cfg));
 
-    // 8. Tick source
-    TimerHandle_t tick_timer = xTimerCreate(
-        "lvgl_tick", pdMS_TO_TICKS(LVGL_TICK_MS), pdTRUE, NULL,
-        lvgl_tick_timer_cb);
-    xTimerStart(tick_timer, 0);
+    ESP_LOGI(TAG, "Add display to LVGL port (swap_bytes=1, buff_dma=1)");
+    const lvgl_port_display_cfg_t disp_cfg = {
+        .io_handle = s_panel_io,
+        .panel_handle = s_panel,
+        .control_handle = NULL,
+        .buffer_size = (uint32_t)(LCD_H_RES * LVGL_BUF_LINES),
+        .double_buffer = false,
+        .trans_size = 0,
+        .hres = LCD_H_RES,
+        .vres = LCD_V_RES,
+        .monochrome = false,
+        .rotation = {
+            .swap_xy = false,
+            .mirror_x = true,
+            .mirror_y = false,
+        },
+        .color_format = LV_COLOR_FORMAT_RGB565,
+        .flags = {
+            .buff_dma = 1,
+            .buff_spiram = 0,
+            .sw_rotate = 0,
+            .swap_bytes = 1,
+            .full_refresh = 0,
+            .direct_mode = 0,
+        },
+    };
 
-    // 9. Default theme
-    lv_theme_default_init(disp, lv_palette_main(LV_PALETTE_BLUE),
-                          lv_palette_main(LV_PALETTE_GREEN),
-                          false, LV_FONT_DEFAULT);
+    lv_display_t *disp = lvgl_port_add_disp(&disp_cfg);
+    if (disp == NULL) {
+        ESP_LOGE(TAG, "lvgl_port_add_disp failed");
+        abort();
+    }
 
-    // 10. UI
-    lcd_ui_init();
+    // Theme: set screen bg in lcd_ui_init instead of lv_theme_default_init,
+    // which is too heavy and triggers WDT when called from app_main task.
+    lv_display_set_default(disp);
+    ESP_LOGI(TAG, "LVGL port ready");
+}
 
-    ESP_LOGI(TAG, "LCD + LVGL ready");
+// ============================================================================
+// Public API
+// ============================================================================
+void lcd_init(QueueHandle_t lcd_queue) {
+    s_lcd_queue = lcd_queue;
+
+    // Order matches xiaozhi: SPI → Panel → Backlight → LVGL port → UI
+    lcd_panel_init();
+    lcd_backlight_init();
+    lvgl_port_setup();
+
+    // Create UI widgets (must hold LVGL lock since lvgl_port task is running)
+    if (lvgl_port_lock(-1)) {
+        lcd_ui_init();
+        lvgl_port_unlock();
+    } else {
+        ESP_LOGE(TAG, "Failed to acquire LVGL lock for UI init");
+    }
+
+    ESP_LOGI(TAG, "LCD + LVGL fully initialized");
 }
 
 void lcd_task(void *arg) {
     while (1) {
-        // Process LCD update queue (non-blocking)
+        // Process LCD update queue (non-blocking poll)
         lcd_update_t upd;
         while (xQueueReceive(s_lcd_queue, &upd, 0) == pdTRUE) {
-            switch (upd.type) {
-            case LCD_UPDATE_WINDOW:
-                lcd_ui_update_window(upd.window_name);
-                break;
-            case LCD_UPDATE_TOKENS:
-                lcd_ui_update_tokens(upd.tokens.session_total,
-                                     upd.tokens.daily_total,
-                                     upd.tokens.daily_limit);
-                break;
+            // Lock LVGL before touching widgets (lvgl_port owns the LVGL task)
+            if (lvgl_port_lock(pdMS_TO_TICKS(100))) {
+                switch (upd.type) {
+                case LCD_UPDATE_WINDOW:
+                    lcd_ui_update_window(upd.window_name);
+                    break;
+                case LCD_UPDATE_TOKENS:
+                    lcd_ui_update_tokens(upd.tokens.session_total,
+                                         upd.tokens.daily_total,
+                                         upd.tokens.daily_limit);
+                    break;
+                case LCD_UPDATE_RECORDING:
+                    lcd_ui_set_recording(upd.recording);
+                    break;
+                }
+                lvgl_port_unlock();
             }
         }
 
-        // LVGL timer handler (call every ~5ms)
-        uint32_t delay = lv_timer_handler();
-        if (delay > 100) delay = 100;
-        if (delay < 1)  delay = 1;
-        vTaskDelay(pdMS_TO_TICKS(delay));
+        // lvgl_port task handles lv_timer_handler(); we just poll the queue
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 }

@@ -25,6 +25,7 @@ typedef enum {
 typedef enum {
     LCD_UPDATE_WINDOW = 0,
     LCD_UPDATE_TOKENS,
+    LCD_UPDATE_RECORDING,
 } lcd_update_type_t;
 
 typedef struct {
@@ -36,6 +37,7 @@ typedef struct {
             int daily_total;
             int daily_limit;
         } tokens;
+        bool recording;
     };
 } lcd_update_t;
 
