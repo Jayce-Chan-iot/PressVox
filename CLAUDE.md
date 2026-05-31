@@ -1,10 +1,10 @@
 # PressVox — AI 语音小键盘
 
-ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-Fi 将麦克风音频推送到电脑端转写，结果交给 AI Agent。GC9A01 圆屏仪表盘实时显示窗口名和 Token 用量。
+ESP32-S3 语音输入终端 + PC 端 WebSocket/Whisper/Agent 服务。通过 Wi-Fi 将麦克风音频推送到电脑端转写，结果交给 AI Agent。GC9A01 圆屏仪表盘实时显示窗口名和 Token 用量，录音时全屏显示绿色扩散波纹动画。
 
 ## 分工与边界
 
-- **ESP32 固件**：`firmware/` 目录下，ESP-IDF v5.5.4 C 项目，ES8311 I2S 采集、WebSocket 推流、按键扫描、LED 指示、GC9A01 仪表盘。固件已完整实现，编译通过生成 `PressVox-esp32s3.bin`（~1.3MB）
+- **ESP32 固件**：`firmware/` 目录下，ESP-IDF v5.5.4 C 项目，ES8311 I2S 采集、WebSocket 推流、按键扫描、LED 指示、GC9A01 仪表盘 + 录音波纹动画。固件已完整实现，编译通过生成 `PressVox-esp32s3.bin`（~1.39MB）
 - **PC 端服务**：`server/` 目录下（待后续实现），Python/FastAPI + WebSocket + Whisper 引擎
 
 ## 技术栈与约定
@@ -58,7 +58,7 @@ PressVox-esp32s3/
 │       ├── es8311_audio.c/h     # ES8311 codec + I2S DMA 采集（RX only）
 │       ├── ws_client.c/h        # WebSocket 客户端 + 协议 + binary 帧 + telemetry
 │       ├── lcd.c/h              # GC9A01 SPI + LVGL display driver + lcd_queue 消费
-│       └── lcd_ui.c/h           # LVGL 控件（窗口名 label + Token arc + 配额环）
+│       └── lcd_ui.c/h           # LVGL 控件（窗口名 + Token arc + 配额环 + 录音波纹动画）
 ├── docs/
 │   ├── architecture.md          # 系统架构、数据流、模块关系总览
 │   ├── application-guide.md     # 安装、配置、启动、联调指南
@@ -68,7 +68,7 @@ PressVox-esp32s3/
 ```
 
 Server 启动：`python3 -m server.main`，监听 `ws://0.0.0.0:8765/ws`，health check `GET /health`。
-Firmware 构建：`export PATH="/opt/homebrew/bin:$PATH" && source ~/esp/esp-idf/export.sh && cd firmware && idf.py set-target esp32s3 && idf.py build`。
+Firmware 构建：`export IDF_PATH=~/.espressif/v5.5.4/esp-idf && source $IDF_PATH/export.sh && cd firmware && idf.py set-target esp32s3 && idf.py build`。**必须使用 `.espressif/v5.5.4` 管理的 ESP-IDF (clean submodules)，`~/esp/esp-idf` 的子模块可能处于 dirty 状态导致 WiFi 初始化失败。**
 
 ## 关键约束
 
@@ -88,3 +88,11 @@ Firmware 构建：`export PATH="/opt/homebrew/bin:$PATH" && source ~/esp/esp-idf
 - ESP32 新功能说明：[docs/esp32-new-features.md](docs/esp32-new-features.md)
 - ESP32 固件计划：[docs/superpowers/plans/2026-05-28-esp32-firmware-mvp.md](docs/superpowers/plans/2026-05-28-esp32-firmware-mvp.md)
 - LCD 仪表盘计划：[docs/superpowers/plans/2026-05-28-lcd-dashboard-plan.md](docs/superpowers/plans/2026-05-28-lcd-dashboard-plan.md)
+- LCD 录音波纹设计：[docs/superpowers/specs/2026-05-29-lcd-recording-ripple-design.md](docs/superpowers/specs/2026-05-29-lcd-recording-ripple-design.md)
+- LCD 录音波纹计划：[docs/superpowers/plans/2026-05-29-lcd-recording-ripple-plan.md](docs/superpowers/plans/2026-05-29-lcd-recording-ripple-plan.md)
+
+## VS Code 配置
+
+- **推荐**使用多根工作区文件 `pressvox.code-workspace`：`File → Open Workspace from File`，ESP32 固件目录为第一个文件夹，ESP-IDF 扩展命令在此目录下正常工作
+- IntelliSense 通过 `compile_commands.json` 自动解析 ESP-IDF 头文件（`C_Cpp.default.compileCommands` 配置）
+- 若直接从文件夹打开（非 workspace），ESP-IDF 扩展在根目录找不到 `CMakeLists.txt` 会报错
